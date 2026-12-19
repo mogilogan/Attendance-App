@@ -2,7 +2,7 @@
   "expo": {
     "name": "Attendence APP",
     "slug": "my-app",
-    "version": "3.1.0",
+    "version": "7.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -10,17 +10,25 @@
       [
         "expo-build-properties",
         {
+          "android": {
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36
+          },
           "ios": {
             "useFrameworks": "static"
           }
         }
+      ],
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
       ]
     ],
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -28,7 +36,8 @@
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 5,
+      "versionCode": 8,
+      "blockedPermissions": ["com.google.android.gms.permission.AD_ID"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#ffffff"
@@ -43,8 +52,5 @@
         "projectId": "d00dacb8-6417-434b-9761-f8a90210f102"
       }
     }
-  },
-  "react-native-google-mobile-ads": {
-    "android_app_id": "ca-app-pub-7004619205587062~9067854859"
   }
 }

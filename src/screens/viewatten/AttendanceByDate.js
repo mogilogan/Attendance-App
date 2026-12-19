@@ -1,17 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, TextInput, ScrollView } from 'react-native';
-import axios from 'axios';
 import { Picker } from '@react-native-picker/picker';
-import { collection ,getDocs as getDocss, doc as doccc,getDoc} from 'firebase/firestore';
-import { FIRESTORE_DB } from '../../firebaseConfig';
 import { AntDesign } from '@expo/vector-icons';
+import { getAttendanceDates, getSubjectsForDate, getAttendance } from '../../utils/attendanceStorage';
 
-import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
-
-const adUnitId =  'ca-app-pub-7004619205587062/4279771450';
-
-
-const Eceo = ({navigation}) => {
+const AttendanceByDate = ({navigation}) => {
 
   useEffect(() => {
     // Set navigation Options
@@ -33,19 +26,7 @@ const Eceo = ({navigation}) => {
         <AntDesign name="leftcircle" size={20} color="black" /> <Text className="text-xl pb-10  ">BACK</Text></Text></TouchableOpacity>
       ),
       });
-      // Request Collection Function 
-    const handleRequestCollectionIds = async () => {
-      try {
-         await axios.get('https://attendence-server.onrender.com/collections').then((response) =>{
-         setCollectionIds(response.data);
-         })
-      } catch (error) {
-        console.error('Error requesting collection IDs:', error);
-      } 
-  
-    }; 
-
-    handleRequestCollectionIds();
+    getAttendanceDates().then(setCollectionIds).catch(console.error);
   }, [])
   
   // necessary States
@@ -60,7 +41,7 @@ const Eceo = ({navigation}) => {
   const handleMonthChange = (month) => {
     setCollectionData("")
     setSelectedMonth(month);
-    const filteredDates = collectionIds.filter(date => date.startsWith(`2023-${month}`));
+    const filteredDates = collectionIds.filter(date => date.split('-')[1] === month);
     setAvailableDates(filteredDates);
   };
 
@@ -68,26 +49,18 @@ const Eceo = ({navigation}) => {
   const handledatechange = async (date) => {
     setSelecteddate(date);
     try {
-      const querySnapshot = await getDocss(collection(FIRESTORE_DB, date));
-      const documentNames = querySnapshot.docs.map((doc) => doc.id);
-
-      if (documentNames.length > 0) {
-         setCollectionData(documentNames);
-      } else {
-         setCollectionData('no data');
-        }
+      const documentNames = await getSubjectsForDate(date);
+      setCollectionData(documentNames.length > 0 ? documentNames : 'no data');
     } catch (error) {
-         console.error('Error checking collection availability:', error);
+         console.error('Error checking local attendance availability:', error);
          setCollectionData('error');
     } 
   }
   // Fetch data from selected Docs
   const fetchdocument = async(itemValue) =>{
     try {
-      const docRef  = doccc(FIRESTORE_DB,selecteddate,itemValue)
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data();
+      const data = await getAttendance(selecteddate, itemValue);
+      if (data) {
         const sortedEntries = Object.entries(data).sort();
         const sortedData = Object.fromEntries(sortedEntries);
         setAttendance(sortedData);
@@ -178,14 +151,6 @@ const Eceo = ({navigation}) => {
       </View>
     ))}
 
-<BannerAd
-className="pt-9"
-      unitId={adUnitId}
-      size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
-      requestOptions={{
-        requestNonPersonalizedAdsOnly: true,
-      }}
-    />
   </View>
 
     </View>
@@ -194,4 +159,4 @@ className="pt-9"
 };
 
 
-export default Eceo;
+export default AttendanceByDate;

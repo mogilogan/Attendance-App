@@ -1,10 +1,9 @@
 import { View, Text, TextInput, Button, TouchableOpacity, SafeAreaView, ScrollView } from 'react-native'
 import React, {  useEffect, useState } from 'react'
-import {  collection , doc as doccc, setDoc, getDoc} from 'firebase/firestore'
 import { useRoute } from '@react-navigation/native'
 import { Picker } from '@react-native-picker/picker';
-import { FIRESTORE_DB } from '../../firebaseConfig';
 import { AntDesign } from '@expo/vector-icons';
+import { getAttendance, saveAttendance } from '../../utils/attendanceStorage';
 
 const initialState = {
     "AARTHE": 'present', "ABHINAV KUMAR": 'present', "AMAN SINGH": 'present', "ASHMITHA": 'present',"ASWIN R": 'present', "ASWIN V": 'present',"BALAMURUGANANTHAM": 'present',"BOGI VIJAY KUMAR": 'present',"CHAITANYA VARDHAN KOTE": 'present',"CHANDIKA SREE TEJA": 'present',"CHENNUPATI VENKATA UPENDRA": 'present',"CYRIL CHRISTOPHER B": 'present',"DAMALACHERUVU GOWTHAM SAI": 'present', "DANAPRASAD M": 'present', "DEEPAK M": 'present',"DIVAKAR J": 'present',"FARVESH H": 'present',"G ARJUN KRISHNA": 'present', "GANJA YUVARANI": 'present',"GNANAVENDANE T": 'present', "GOKULKRISHNA P": 'present', "GURUPRASAD R": 'present', "HARIHARAN G V": 'present',"HARSHAL KARIYA": 'present',"HRITHIN SUNIL": 'present',"JANGAM CHAITANYA SAI": 'present', "JAYARAJ POZHILAN": 'present', "JOSEPH G CARDOZ": 'present', "JYOTHI SRI SAI SWARUP NADENDLA": 'present',"K RAGAVI": 'present', "KADALI HARSHA SRI SAMPATH": 'present', "KALAIMATHI S": 'present',  "KALISETTY BHARGAV NAIDU": 'present',  "KALYAN": 'present', "KAMALESHKUMAR K": 'present', "KARAN J": 'present',"KATTOJU HEMANTH": 'present', "KAUSHIK": 'present', "KEERTHIVASAN": 'present', "KRISHNA TEJA MURIKIPUDI": 'present',"MADDUKURI SRIMANJUNADH": 'present', "MADESHVARADHAN V": 'present', "MALLELA SATYA MANIKYA SAHITHI": 'present', "MAMATHA": 'present',"MANCHIKALAPATI MANOJ LEKYENDRA": 'present', "MANGAIYARKARASI": 'present', "MANJULA K": 'present', "MANOJ S": 'present', "MOGINDER E": 'present',"MOHAMMED ABDUL BASITH": 'present', "MUHAMMED AJMAL SHAMEER": 'present', "MUPPARAPU VICTOR MATTHEW": 'present', "MURALIDHARAN B": 'present',"NANDHINI P": 'present', "NANDI SREE HARSHITHA": 'present', "NAPPINNAI": 'present', "NATAKARANI NAVEEN": 'present',  "RIHANA M": 'present',"SANGADI MANIKANTHA": 'present',
@@ -15,7 +14,7 @@ const initialState = {
   const thursday = ['WC','IOE','ES','ITC','CNS','PE','PE','LY'];
   const friday = ['ES','ITC','CNS','H/M','OEC','WC','MP','MP'];
 
-const Takeeceone = ({navigation}) => {
+const TakeAttendance = ({navigation}) => {
   const route = useRoute();
   const {date,day,collectionData} = route.params;
   const [dverify,setDverify] = useState(0);
@@ -75,11 +74,8 @@ const handleLoad = ()=>{
 
 const handleprevdata = async (itemValue) => {
   try {
-    const docRef  = doccc(FIRESTORE_DB,date,itemValue)
-    const docSnap = await getDoc(docRef);
-  
-    if (docSnap.exists()) {
-      const data = docSnap.data();
+    const data = await getAttendance(date, itemValue);
+    if (data) {
       const sortedEntries = Object.entries(data).sort();
       const sortedData = Object.fromEntries(sortedEntries);
       setAttendance(sortedData);
@@ -101,8 +97,7 @@ const handleToggleStatus = (name) => {
 };
 
 const subatt = async () => {
-     const docRef = doccc(collection(FIRESTORE_DB, date), selectedValue);
-     await setDoc(docRef, attendance);
+     await saveAttendance(date, selectedValue, attendance);
      navigation.goBack();
   };
 
@@ -203,4 +198,4 @@ const subatt = async () => {
   )
 }
 
-export default Takeeceone;
+export default TakeAttendance;

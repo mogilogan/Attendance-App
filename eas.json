@@ -1,6 +1,7 @@
 {
   "cli": {
-    "version": ">= 3.14.0"
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
   },
   "build": {
     "development": {
@@ -15,7 +16,7 @@
   "submit": {
     "production": {
       "android": {
-        "serviceAccountKeyPath": "../../pc-api-8672641622868342551-8-d2328b8a8c8e.json"
+        "serviceAccountKeyPath": "pc-api-8672641622868342551-8-d2328b8a8c8e.json"
       }
     }
   }

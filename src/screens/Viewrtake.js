@@ -30,7 +30,7 @@ const Viewrtake = ({navigation}) => {
       <Button  onPress={()=>navigation.navigate('Selectview')} title="View" />
       </Animated.View>
       <View className="w-1/3 p-2">
-      <Button  onPress={()=>navigation.navigate('Eceone')} title="Take" />
+      <Button  onPress={()=>navigation.navigate('CRLogin')} title="Take" />
       </View>
       </View>
       
