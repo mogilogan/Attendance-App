@@ -1,11 +1,6 @@
 import { View, Text, SafeAreaView, Animated, Button } from 'react-native'
 import React from 'react';
 
-import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
-
-
-const adUnitId =  'ca-app-pub-7004619205587062/3757223397';
-
 const Select = ({navigation}) => {
 
 
@@ -21,14 +16,6 @@ const Select = ({navigation}) => {
       <Button  onPress={()=>navigation.navigate('Percent')} title="View Percentage" />
       </View>
       </View>
-      <BannerAd
-      
-      unitId={adUnitId}
-      size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
-      requestOptions={{
-        requestNonPersonalizedAdsOnly: true,
-      }}
-    />
     </View>
   
     </SafeAreaView>

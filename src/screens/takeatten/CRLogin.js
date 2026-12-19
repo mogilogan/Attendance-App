@@ -1,15 +1,10 @@
 import { View, Text, TextInput, Button, TouchableOpacity } from 'react-native'
 import React, { useEffect, useState } from 'react'
 import { AntDesign } from '@expo/vector-icons';
-import { signInWithEmailAndPassword} from "firebase/auth"
-import { FIREBASE_AUTH } from '../../firebaseConfig';
-
-import { BannerAd, BannerAdSize} from 'react-native-google-mobile-ads';
-
-const adUnitId =  'ca-app-pub-7004619205587062/3757223397';
+import localAuth from '../../data/localAuth.json';
 
 
-const Eceone = ({navigation}) => {
+const CRLogin = ({navigation}) => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,13 +36,11 @@ const Eceone = ({navigation}) => {
 
   
   const handleLogin = async () => {
-    try {
-      const userCredential = await signInWithEmailAndPassword(FIREBASE_AUTH, email, password).then(() => {
-        navigation.navigate('Eceoneatt');
-      });
-    } catch (error) {
-      const errorCode = error.code;
-      setLoginmsg(errorCode);
+    if (email === localAuth.email && password === localAuth.password) {
+      setLoginmsg('');
+      navigation.navigate('AttendanceDateSelection', { email });
+    } else {
+      setLoginmsg('Invalid local credentials');
     }
   };
 
@@ -63,15 +56,8 @@ const Eceone = ({navigation}) => {
     <Button  title="Login" onPress={handleLogin} disabled={!(email==="gokulkrishna.p@pec.edu")}/>
     </View>
     <Text>{loginmsg}</Text>
-    <BannerAd
-      unitId={adUnitId}
-      size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
-      requestOptions={{
-        requestNonPersonalizedAdsOnly: true,
-      }}
-    />
   </View>
   )
 }
 
-export default Eceone;
+export default CRLogin;

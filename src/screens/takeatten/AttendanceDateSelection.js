@@ -2,23 +2,13 @@ import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import React, { useState,useEffect } from 'react';
 import moment from 'moment/moment';
 import {Calendar} from 'react-native-calendars';
-
-import {  FIRESTORE_DB } from '../../firebaseConfig';
-import { collection,getDocs as getDocss } from 'firebase/firestore'
+import { useRoute } from '@react-navigation/native';
 import { AntDesign } from '@expo/vector-icons';
-import { getAuth, onAuthStateChanged } from 'firebase/auth';
-import { InterstitialAd, AdEventType } from 'react-native-google-mobile-ads';
+import { getSubjectsForDate } from '../../utils/attendanceStorage';
 
-const adUnitId = 'ca-app-pub-7004619205587062/3266871442';
+const AttendanceDateSelection = ({navigation}) => {
+  const route = useRoute();
 
-const interstitial = InterstitialAd.createForAdRequest(adUnitId, {
-  requestNonPersonalizedAdsOnly: true,
-  keywords: ['fashion', 'clothing','gaming','technology','aerospace'],
-});
-
-const Eceoneatt = ({navigation}) => {
-
-  const [loaded, setLoaded] = useState(false);
   const [collectionData, setCollectionData] = useState(null);
   const [selectedDate, setSelectedDate] = useState('');
   const [date,setDate] = useState();
@@ -49,25 +39,7 @@ const Eceoneatt = ({navigation}) => {
     })
 
 
-    const auth = getAuth();
-onAuthStateChanged(auth, (user) => {
-  if (user) {
-    setUser(user.email);
-  } else {
-   setUser("User not found")
-  }
-});
-   
-    const unsubscribe = interstitial.addAdEventListener(AdEventType.LOADED, () => {
-      setLoaded(true);
-      interstitial.show();
-    });
-
-    // Start loading the interstitial straight away
-    interstitial.load();
-
-    // Unsubscribe from events on unmount
-    return unsubscribe;
+    setUser(route.params?.email || 'Local user');
   }, [])
 
 
@@ -82,22 +54,16 @@ onAuthStateChanged(auth, (user) => {
          setCollectionData(null);
 
          try {
-            const querySnapshot = await getDocss(collection(FIRESTORE_DB, collectionName));
-            const documentNames = querySnapshot.docs.map((doc) => doc.id);
-    
-            if (documentNames.length > 0) {
-               setCollectionData(documentNames);
-            } else {
-               setCollectionData('no data');
-              }
-          } catch (error) {
-               console.error('Error checking collection availability:', error);
-               setCollectionData('error');
-          } 
+            const documentNames = await getSubjectsForDate(collectionName);
+            setCollectionData(documentNames.length > 0 ? documentNames : 'no data');
+         } catch (error) {
+            console.error('Error checking local attendance availability:', error);
+            setCollectionData('error');
+         }
     };
 
     const navtotakeatt = (date,day,collectionData) => {
-        navigation.navigate('takeeceone', { date,day,collectionData });
+        navigation.navigate('TakeAttendance', { date,day,collectionData });
     };
 
   return (
@@ -132,10 +98,8 @@ onAuthStateChanged(auth, (user) => {
       }}
   }}
 
- //setting initial and end dates
-  initialDate="2023-07-10"
-  minDate="2023-07-0"
-  maxDate="2023-10-30"
+ //setting initial date
+  initialDate={moment().format('YYYY-MM-DD')}
   disableAllTouchEventsForDisabledDays={true}
   // Callback that gets called when the user selects a day
   onDayPress={day => {
@@ -186,4 +150,4 @@ onAuthStateChanged(auth, (user) => {
   )
 
 }
-export default Eceoneatt;
+export default AttendanceDateSelection;

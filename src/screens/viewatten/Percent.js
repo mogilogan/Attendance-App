@@ -1,25 +1,14 @@
 import { View, Text, ScrollView, TouchableOpacity, SafeAreaView } from 'react-native'
 import React, { useEffect, useState } from 'react'
-import axios from 'axios';
 import { Picker } from '@react-native-picker/picker';
 import { AntDesign } from '@expo/vector-icons';
-// ads imports
-import { InterstitialAd, AdEventType } from 'react-native-google-mobile-ads';
-
-const adUnitId = 'ca-app-pub-7004619205587062/6073620304';
-
-const interstitial = InterstitialAd.createForAdRequest(adUnitId, {
-  requestNonPersonalizedAdsOnly: true,
-  keywords: ['fashion', 'clothing','gaming','technology','aerospace'],
-});
-
+import { getSubjectAttendancePercentages } from '../../utils/attendanceStorage';
 const initialState = [
   "AARTHE", "ABHINAV KUMAR", "AMAN SINGH", "ASHMITHA","ASWIN R", "ASWIN V","BALAMURUGANANTHAM","BOGI VIJAY KUMAR","CHAITANYA VARDHAN KOTE", "CHANDIKA SREE TEJA","CHENNUPATI VENKATA UPENDRA","CYRIL CHRISTOPHER B","DAMALACHERUVU GOWTHAM SAI","DANAPRASAD M","DEEPAK M","DIVAKAR J","FARVESH H","G ARJUN KRISHNA","GANJA YUVARANI","GNANAVENDANE T", "GOKULKRISHNA P", "GURUPRASAD R", "HARIHARAN G V","HARSHAL KARIYA", "HRITHIN SUNIL","JANGAM CHAITANYA SAI","JAYARAJ POZHILAN","JOSEPH G CARDOZ", "JYOTHI SRI SAI SWARUP NADENDLA","K RAGAVI", "KADALI HARSHA SRI SAMPATH", "KALAIMATHI S", "KALISETTY BHARGAV NAIDU", "KALYAN","KAMALESHKUMAR K", "KARAN J","KATTOJU HEMANTH", "KAUSHIK","KEERTHIVASAN","KRISHNA TEJA MURIKIPUDI", "MADDUKURI SRIMANJUNADH", "MADESHVARADHAN V", "MALLELA SATYA MANIKYA SAHITHI", "MAMATHA","MANCHIKALAPATI MANOJ LEKYENDRA", "MANGAIYARKARASI","MANJULA K","MANOJ S", "MOGINDER E", "MOHAMMED ABDUL BASITH", "MUHAMMED AJMAL SHAMEER","MUPPARAPU VICTOR MATTHEW","MURALIDHARAN B","NANDHINI P", "NANDI SREE HARSHITHA", "NAPPINNAI", "NATAKARANI NAVEEN", "RIHANA M", "SANGADI MANIKANTHA",
 ];
 
 const Percent = ({navigation}) => {
 
-    const [loaded,setLoaded] = useState(false);
     const [selected,setSelected] = useState("");
     const [attendancePercentage, setAttendancePercentage] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -47,16 +36,6 @@ const Percent = ({navigation}) => {
     })
 
 
-    const unsubscribe = interstitial.addAdEventListener(AdEventType.LOADED, () => {
-      setLoaded(true);
-      interstitial.show();
-    });
-
-    // Start loading the interstitial straight away
-    interstitial.load();
-
-    // Unsubscribe from events on unmount
-    return unsubscribe;
   }, [])
 
  
@@ -65,19 +44,13 @@ const Percent = ({navigation}) => {
     setSelected(itemValue);
 
     try {
-      const response = await axios.get('https://attendence-server.onrender.com/percentage', {
-        params: {
-          documentId: itemValue,
-        },
-      });
-      const  attendancePercentage  = response.data.precentarray;
-      
-          if(attendancePercentage[0]==null){
-            setLoading(true);
-          }else{
-            setAttendancePercentage(attendancePercentage);
-            setLoading(false);
-          }
+      const localPercentages = await getSubjectAttendancePercentages(itemValue, initialState);
+      if (!localPercentages) {
+        setLoading(true);
+      } else {
+        setAttendancePercentage(localPercentages);
+        setLoading(false);
+      }
     } catch (error) {
       console.error('Error fetching data:', error);
     }
