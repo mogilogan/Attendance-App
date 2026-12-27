@@ -1,13 +1,17 @@
-// A student is only counted in sessions that hold a mark for them, so someone
-// who joins mid-term is not treated as absent from earlier sessions.
-export const summarizeAttendance = (students, records) =>
+export const MARK_LABELS = { p: 'Present', a: 'Absent', l: 'Late', e: 'Excused' };
+
+// Late counts as attended. Excused sessions, and sessions without a mark for the
+// student, are left out, so joining mid-term does not count as being absent.
+export const summarizeAttendance = (students, sessions) =>
   students.map((student) => {
-    const marks = records.map((record) => record.marks[student.id]).filter(Boolean);
-    const present = marks.filter((mark) => mark === 'present').length;
+    const marks = sessions
+      .map((session) => session.marks[student.id])
+      .filter((mark) => mark && mark !== 'e');
+    const attended = marks.filter((mark) => mark !== 'a').length;
     return {
       ...student,
-      present,
+      attended,
       total: marks.length,
-      percentage: marks.length ? Math.round((present / marks.length) * 100) : null,
+      percentage: marks.length ? Math.round((attended / marks.length) * 100) : null,
     };
   });

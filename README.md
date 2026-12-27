@@ -1,10 +1,11 @@
 # Attendance App
 
 An Expo (React Native) app for schools to record attendance by term and subject.
-An administrator manages terms, students, subjects and class representatives (CRs).
-CRs take attendance, and everyone can view percentage reports.
+Schools sign up by themselves. Admins manage classes, students, subjects, terms and people.
+Teachers and class representatives (CRs) take attendance for the classes they are assigned to.
 
-Data is currently stored only on the device.
+Data is stored online in [Supabase](https://supabase.com). Attendance can be marked offline and
+uploads once the phone is online again.
 
 ## Develop
 
@@ -16,10 +17,12 @@ npm test       # run the app tests
 npm run test:db  # run the database access tests
 ```
 
-The app's screens are in `src/screens/SchoolApp.js`, and its data rules are in `src/utils/`.
+The screens are in `src/screens/`. `src/lib/api.js` talks to Supabase, and `src/lib/offline.js` keeps
+the copy on the phone and the upload queue.
 
 ## Database
 
-The app is moving to [Supabase](https://supabase.com). `supabase/migrations/` holds the tables and
-the access rules that keep each school's data separate. To set up a new project, run each file once,
-in order, in the Supabase SQL editor. The app does not use the database yet.
+`supabase/migrations/` holds the tables and the access rules that keep each school's data separate.
+To set up a new project, run each file once, in order, in the Supabase SQL editor.
+The app connects to the project in `src/lib/config.js`. To use another one, copy `.env.example` to
+`.env` and fill it in.
