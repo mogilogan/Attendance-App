@@ -1,8 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import localAuth from '../data/localAuth.json';
 
 const SCHOOL_KEY = '@attendance-school:v1';
-const LEGACY_ATTENDANCE_PREFIX = '@attendance:';
 
 const createId = (prefix) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -38,81 +36,6 @@ const isValidDate = (date) => {
   );
 };
 
-const importLegacyAttendance = async () => {
-  const keys = (await AsyncStorage.getAllKeys()).filter((key) =>
-    key.startsWith(LEGACY_ATTENDANCE_PREFIX)
-  );
-  const students = [];
-  const subjects = [];
-  const terms = [];
-  const attendance = [];
-  const studentIds = new Map();
-  const subjectIds = new Map();
-  let historyTermId;
-
-  for (const key of keys) {
-    const legacyId = key.slice(LEGACY_ATTENDANCE_PREFIX.length);
-    const separatorIndex = legacyId.indexOf(':');
-    if (separatorIndex < 0) continue;
-
-    const date = legacyId.slice(0, separatorIndex);
-    const subjectName = legacyId.slice(separatorIndex + 1).trim();
-    if (!isValidDate(date) || !subjectName) continue;
-
-    const value = await AsyncStorage.getItem(key);
-    if (!value) continue;
-
-    const legacyMarks = JSON.parse(value);
-    if (!legacyMarks || typeof legacyMarks !== 'object' || Array.isArray(legacyMarks)) {
-      continue;
-    }
-
-    const marks = {};
-    for (const [studentName, status] of Object.entries(legacyMarks)) {
-      if (status !== 'present' && status !== 'absent') continue;
-      const normalizedName = normalize(studentName);
-      let studentId = studentIds.get(normalizedName);
-      if (!studentId) {
-        studentId = createId('student');
-        studentIds.set(normalizedName, studentId);
-        students.push({ id: studentId, name: studentName.trim(), studentCode: '' });
-      }
-      marks[studentId] = status;
-    }
-    if (Object.keys(marks).length === 0) continue;
-
-    const normalizedSubject = normalize(subjectName);
-    let subjectId = subjectIds.get(normalizedSubject);
-    if (!subjectId) {
-      subjectId = createId('subject');
-      subjectIds.set(normalizedSubject, subjectId);
-      subjects.push({ id: subjectId, name: subjectName });
-    }
-
-    if (!historyTermId) {
-      historyTermId = createId('term');
-      terms.push({
-        id: historyTermId,
-        name: 'Imported attendance history',
-        status: 'closed',
-        createdAt: new Date().toISOString(),
-        closedAt: new Date().toISOString(),
-      });
-    }
-
-    attendance.push({
-      id: createId('attendance'),
-      termId: historyTermId,
-      date,
-      subjectId,
-      marks,
-      updatedAt: new Date().toISOString(),
-    });
-  }
-
-  return { students, subjects, terms, attendance };
-};
-
 export const getSchoolData = readSchool;
 
 export const registerSchool = async ({ schoolName, adminName, email, password }) => {
@@ -130,7 +53,6 @@ export const registerSchool = async ({ schoolName, adminName, email, password })
   }
   if (password.length < 6) throw new Error('Use a password with at least 6 characters.');
 
-  const imported = await importLegacyAttendance();
   const school = {
     version: 1,
     school: { id: createId('school'), name },
@@ -143,10 +65,10 @@ export const registerSchool = async ({ schoolName, adminName, email, password })
         role: 'admin',
       },
     ],
-    students: imported.students,
-    subjects: imported.subjects,
-    terms: imported.terms,
-    attendance: imported.attendance,
+    students: [],
+    subjects: [],
+    terms: [],
+    attendance: [],
   };
   await writeSchool(school);
   return school;
@@ -154,33 +76,7 @@ export const registerSchool = async ({ schoolName, adminName, email, password })
 
 export const authenticateAccount = async (email, password) => {
   const normalizedEmail = email.trim().toLocaleLowerCase();
-  let school = await readSchool();
-
-  if (
-    normalizedEmail === localAuth.email.trim().toLocaleLowerCase() &&
-    password === localAuth.password
-  ) {
-    if (!school) {
-      school = {
-        version: 1,
-        school: { id: createId('school'), name: 'Attendance App' },
-        accounts: [],
-        students: [],
-        subjects: [],
-        terms: [],
-        attendance: [],
-      };
-      await writeSchool(school);
-    }
-
-    return {
-      id: 'app-user',
-      name: 'App user',
-      email: normalizedEmail,
-      role: 'cr',
-    };
-  }
-
+  const school = await readSchool();
   if (!school) throw new Error('Register a school before signing in.');
   const account = school.accounts.find(
     (item) =>
@@ -286,9 +182,6 @@ export const saveTermAttendance = async ({ termId, date, subjectId, marks }) =>
           (status === 'present' || status === 'absent')
       )
     );
-    if (Object.keys(validMarks).length !== activeStudentIds.size) {
-      throw new Error('Set attendance for every student before saving.');
-    }
 
     const existing = school.attendance.find(
       (record) =>
@@ -296,6 +189,13 @@ export const saveTermAttendance = async ({ termId, date, subjectId, marks }) =>
         record.date === date &&
         record.subjectId === subjectId
     );
+    // Students added after a session was recorded may stay unmarked when it is edited.
+    const requiredIds = [...activeStudentIds].filter(
+      (studentId) => !existing || existing.marks[studentId]
+    );
+    if (requiredIds.some((studentId) => !validMarks[studentId])) {
+      throw new Error('Set attendance for every student before saving.');
+    }
     if (existing) {
       existing.marks = validMarks;
       existing.updatedAt = new Date().toISOString();
