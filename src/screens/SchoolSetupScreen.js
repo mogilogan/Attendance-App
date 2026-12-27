@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { Action, Field, Message, Panel, Screen, styles } from '../components/ui';
 import { createSchool, redeemInvite } from '../lib/api';
 
-const SchoolSetupScreen = ({ onJoined, onBack, onSignOut }) => {
+const SchoolSetupScreen = ({ onJoined, onBack, onAccount, onSignOut }) => {
   const [code, setCode] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [name, setName] = useState('');
@@ -52,6 +52,7 @@ const SchoolSetupScreen = ({ onJoined, onBack, onSignOut }) => {
         <Text style={styles.hint}>You will be the admin of this school.</Text>
       </Panel>
       {onBack ? <Action title="Back" secondary onPress={onBack} /> : null}
+      <Action title="Your account" secondary onPress={onAccount} />
       <Action title="Sign out" secondary onPress={onSignOut} />
     </Screen>
   );

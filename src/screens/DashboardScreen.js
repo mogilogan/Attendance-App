@@ -82,6 +82,7 @@ const DashboardScreen = ({
       <Action title="Take attendance" onPress={() => onOpen('attendance')} />
       <Action title="View reports" secondary onPress={() => onOpen('reports')} />
       <Action title="Add another school" secondary onPress={() => onOpen('setup')} />
+      <Action title="Your account" secondary onPress={() => onOpen('account')} />
       <Action title="Sign out" secondary onPress={onSignOut} />
     </Screen>
   );

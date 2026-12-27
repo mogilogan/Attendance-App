@@ -11,6 +11,7 @@ import {
   Toggles,
   styles,
 } from '../components/ui';
+import ConfirmDelete from '../components/ConfirmDelete';
 import EditableRow from '../components/EditableRow';
 import StudentsPanel from '../components/StudentsPanel';
 import * as api from '../lib/api';
@@ -32,7 +33,17 @@ const NameForm = ({ label, button, busy, onAdd }) => {
   );
 };
 
-const ManageScreen = ({ user, member, school, busy, error, notice, onChange, onBack }) => {
+const ManageScreen = ({
+  user,
+  member,
+  school,
+  busy,
+  error,
+  notice,
+  onChange,
+  onDeleteSchool,
+  onBack,
+}) => {
   const { schoolId } = member;
   const [invite, setInvite] = useState({ name: '', role: 'teacher', classIds: [] });
   const [newCode, setNewCode] = useState('');
@@ -186,16 +197,32 @@ const ManageScreen = ({ user, member, school, busy, error, notice, onChange, onB
                 <Text style={styles.itemMeta}>{ROLE_LABELS[person.role]}</Text>
               </View>
               {person.user_id === user.id ? null : (
-                <SmallAction
-                  title="Remove"
-                  disabled={busy}
-                  onPress={() =>
-                    onChange(
-                      () => api.removeMember(schoolId, person.user_id),
-                      `${person.name} was removed. You can invite them again.`
-                    )
-                  }
-                />
+                <>
+                  {person.role === 'admin' ? null : (
+                    <SmallAction
+                      plain
+                      title="Make admin"
+                      label={`Make ${person.name} an admin`}
+                      disabled={busy}
+                      onPress={() =>
+                        onChange(
+                          () => api.makeAdmin(schoolId, person.user_id),
+                          `${person.name} is now an admin.`
+                        )
+                      }
+                    />
+                  )}
+                  <SmallAction
+                    title="Remove"
+                    disabled={busy}
+                    onPress={() =>
+                      onChange(
+                        () => api.removeMember(schoolId, person.user_id),
+                        `${person.name} was removed. You can invite them again.`
+                      )
+                    }
+                  />
+                </>
               )}
             </View>
             {person.role === 'admin' ? null : (
@@ -215,6 +242,16 @@ const ManageScreen = ({ user, member, school, busy, error, notice, onChange, onB
             )}
           </View>
         ))}
+      </Panel>
+
+      <Panel title="Delete school">
+        <ConfirmDelete
+          title="Delete this school"
+          warning="This deletes the school with all its classes, students and attendance, for everyone. It cannot be undone."
+          phrase={member.schoolName}
+          busy={busy}
+          onDelete={onDeleteSchool}
+        />
       </Panel>
     </Screen>
   );

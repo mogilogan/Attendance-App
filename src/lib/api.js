@@ -173,6 +173,19 @@ export const setClassStaff = async (schoolId, classId, userId, assigned) => {
   }
 };
 
+export const makeAdmin = async (schoolId, userId) =>
+  unwrap(
+    await supabase
+      .from('members')
+      .update({ role: 'admin' })
+      .eq('school_id', schoolId)
+      .eq('user_id', userId)
+  );
+
+export const deleteSchool = (schoolId) => rpc('delete_school', { p_school: schoolId });
+
+export const deleteAccount = () => rpc('delete_account', {});
+
 export const removeMember = async (schoolId, userId) =>
   unwrap(
     await supabase.from('members').delete().eq('school_id', schoolId).eq('user_id', userId)

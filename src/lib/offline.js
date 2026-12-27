@@ -31,6 +31,12 @@ export const clearCache = async (userId) => {
   );
 };
 
+// Removes everything kept for an account, including marks that were not uploaded.
+export const forgetAccount = async (userId) => {
+  await clearCache(userId);
+  await AsyncStorage.removeItem(queueKey(userId));
+};
+
 const refName = ({ classId, termId, subjectId }) => `sessions:${classId}:${termId}:${subjectId}`;
 const itemKey = (item) => `${refName(item)}:${item.date}`;
 

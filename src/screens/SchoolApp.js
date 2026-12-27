@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Text } from 'react-native';
 import { Action, Message, Screen, styles } from '../components/ui';
-import { getMemberships, getSchool, signOut } from '../lib/api';
+import { deleteAccount, deleteSchool, getMemberships, getSchool, signOut } from '../lib/api';
 import {
   clearCache,
   discardQueued,
   flushSoon,
+  forgetAccount,
   getQueue,
   getRememberedUser,
   loadWithCache,
@@ -15,6 +16,7 @@ import {
   rememberUser,
 } from '../lib/offline';
 import { isConfigured, supabase } from '../lib/supabase';
+import AccountScreen from './AccountScreen';
 import AttendanceScreen from './AttendanceScreen';
 import AuthScreen from './AuthScreen';
 import DashboardScreen from './DashboardScreen';
@@ -188,6 +190,25 @@ const SignedIn = ({ user }) => {
     );
   }
 
+  if (page === 'account') {
+    return (
+      <AccountScreen
+        user={user}
+        busy={busy}
+        error={error}
+        onBack={() => open('dashboard')}
+        onSignOut={leave}
+        onDelete={() =>
+          attempt(async () => {
+            await deleteAccount();
+            await signOut();
+            await forgetAccount(user.id);
+          })
+        }
+      />
+    );
+  }
+
   if (!member || page === 'setup') {
     return (
       <SchoolSetupScreen
@@ -197,6 +218,7 @@ const SignedIn = ({ user }) => {
           open('dashboard');
         }}
         onBack={member ? () => open('dashboard') : undefined}
+        onAccount={() => open('account')}
         onSignOut={leave}
       />
     );
@@ -230,6 +252,14 @@ const SignedIn = ({ user }) => {
     return (
       <ManageScreen
         {...shared}
+        onDeleteSchool={() =>
+          attempt(async () => {
+            await deleteSchool(member.schoolId);
+            await loadMemberships();
+            setSchoolId(null);
+            setPage('dashboard');
+          })
+        }
         onChange={(operation, success) =>
           attempt(async () => {
             await operation();

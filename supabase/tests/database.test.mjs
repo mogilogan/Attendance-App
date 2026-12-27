@@ -228,3 +228,28 @@ test('a school keeps an admin, but accounts and schools can be deleted', async (
   const { rows } = await db.query('select * from sessions where school_id = $1', [b.id]);
   assert.equal(rows.length, 0);
 });
+
+test('only an admin can delete a school, and only their own', async () => {
+  for (const user of ['teacherA', 'crA', 'outsider']) {
+    await assert.rejects(run(user, 'select delete_school($1)', [a.id]), /Only an admin/);
+  }
+  const [{ id }] = await run('outsider', "select create_school('Mine', 'Me') as id");
+  await assert.rejects(run('adminA', 'select delete_school($1)', [id]), /Only an admin/);
+  await run('outsider', 'select delete_school($1)', [id]);
+  assert.equal((await run('outsider', 'select * from schools')).length, 0);
+});
+
+test('deleting an account keeps schools that others use', async () => {
+  await assert.rejects(run(null, 'select delete_account()'), /permission denied/);
+  await assert.rejects(run('adminA', 'select delete_account()'), /only admin of School A/);
+
+  await run('adminA', "update members set role = 'admin' where user_id = $1", [ids.teacherA]);
+  const [{ id: alone }] = await run('adminA', "select create_school('Alone', 'Me') as id");
+  await run('adminA', 'select delete_account()');
+
+  const users = await db.query('select id from auth.users where id = $1', [ids.adminA]);
+  assert.equal(users.rows.length, 0);
+  const schools = await db.query('select id from schools where id = any ($1)', [[a.id, alone]]);
+  assert.deepEqual(schools.rows.map((row) => Number(row.id)), [Number(a.id)]);
+  assert.ok((await run('teacherA', 'select * from sessions')).length > 0);
+});
