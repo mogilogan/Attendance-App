@@ -72,7 +72,7 @@ const DashboardScreen = ({
       ) : null}
       <Panel title="At a glance">
         <Text style={styles.bodyText}>
-          {school.classes.length} classes · {school.students.length} students ·{' '}
+          {school.classes.length} classes · {school.students.filter((student) => student.active !== false).length} students ·{' '}
           {school.subjects.length} subjects
         </Text>
       </Panel>

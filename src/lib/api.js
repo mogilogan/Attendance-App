@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 
 const MESSAGES = {
   23505: 'That name or ID is already used.',
-  23503: 'This is still in use, so it cannot be removed.',
+  23503: 'This still has students or attendance, so it cannot be deleted.',
   23514: 'Fill in every field, and keep names under 120 characters.',
 };
 
@@ -88,9 +88,7 @@ export const getSchool = async ({ schoolId, role }) => {
     selectAll('classes', schoolId, 'id, name'),
     selectAll('subjects', schoolId, 'id, name'),
     selectAll('terms', schoolId, 'id, name, closed_at'),
-    selectAll('students', schoolId, 'id, class_id, name, student_code', (query) =>
-      query.eq('active', true)
-    ),
+    selectAll('students', schoolId, 'id, class_id, name, student_code, active'),
     isAdmin
       ? supabase.from('members').select('user_id, name, role').eq('school_id', schoolId).then(unwrap)
       : [],
@@ -128,7 +126,7 @@ export const createInvite = (schoolId, { name, role, classIds }) =>
 export const cancelInvite = async (code) =>
   unwrap(await supabase.from('invites').delete().eq('code', code));
 
-const insert = async (table, row) => unwrap(await supabase.from(table).insert(row));
+const insert = async (table, rows) => unwrap(await supabase.from(table).insert(rows));
 
 export const addClass = (schoolId, name) =>
   insert('classes', { school_id: schoolId, name: name.trim() });
@@ -136,18 +134,34 @@ export const addSubject = (schoolId, name) =>
   insert('subjects', { school_id: schoolId, name: name.trim() });
 export const addTerm = (schoolId, name) =>
   insert('terms', { school_id: schoolId, name: name.trim() });
-export const addStudent = (schoolId, { classId, name, studentCode }) =>
-  insert('students', {
-    school_id: schoolId,
-    class_id: classId,
-    name: name.trim(),
-    student_code: studentCode.trim() || null,
-  });
+const studentRow = ({ classId, name, studentCode }) => ({
+  class_id: classId,
+  name: name.trim(),
+  student_code: studentCode.trim() || null,
+});
 
-export const closeTerm = async (termId) =>
-  unwrap(
-    await supabase.from('terms').update({ closed_at: new Date().toISOString() }).eq('id', termId)
+// Adds all of them or, if one is refused, none.
+export const addStudents = (schoolId, students) =>
+  insert(
+    'students',
+    students.map((student) => ({ school_id: schoolId, ...studentRow(student) }))
   );
+
+const update = async (table, id, values) =>
+  unwrap(await supabase.from(table).update(values).eq('id', id));
+
+export const updateStudent = (id, student) => update('students', id, studentRow(student));
+
+// Removed students keep their attendance history and can be restored.
+export const setStudentActive = (id, active) => update('students', id, { active });
+
+// These work on classes, subjects and terms.
+export const rename = (table, id, name) => update(table, id, { name: name.trim() });
+export const remove = async (table, id) =>
+  unwrap(await supabase.from(table).delete().eq('id', id));
+
+export const setTermClosed = (id, closed) =>
+  update('terms', id, { closed_at: closed ? new Date().toISOString() : null });
 
 export const setClassStaff = async (schoolId, classId, userId, assigned) => {
   if (assigned) {
