@@ -21,6 +21,7 @@ import {
   registerSchool,
   saveTermAttendance,
 } from '../utils/schoolStorage';
+import { summarizeAttendance } from '../utils/reports';
 
 const today = () => {
   const date = new Date();
@@ -89,7 +90,6 @@ const Message = ({ error, notice }) => (
 const SchoolApp = () => {
   const [schoolData, setSchoolData] = useState(null);
   const [user, setUser] = useState(null);
-  const [showAppUserLogin, setShowAppUserLogin] = useState(false);
   const [page, setPage] = useState('dashboard');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -177,24 +177,11 @@ const SchoolApp = () => {
   }
 
   if (!schoolData) {
-    if (showAppUserLogin) {
-      return (
-        <LoginScreen
-          schoolName="Attendance App"
-          busy={busy}
-          error={error}
-          onLogin={handleLogin}
-          onBack={() => setShowAppUserLogin(false)}
-        />
-      );
-    }
-
     return (
       <RegistrationScreen
         busy={busy}
         error={error}
         onRegister={handleRegister}
-        onAppUserLogin={() => setShowAppUserLogin(true)}
       />
     );
   }
@@ -273,7 +260,7 @@ const SchoolApp = () => {
   );
 };
 
-const RegistrationScreen = ({ busy, error, onRegister, onAppUserLogin }) => {
+const RegistrationScreen = ({ busy, error, onRegister }) => {
   const [schoolName, setSchoolName] = useState('');
   const [adminName, setAdminName] = useState('');
   const [email, setEmail] = useState('');
@@ -306,12 +293,6 @@ const RegistrationScreen = ({ busy, error, onRegister, onAppUserLogin }) => {
             disabled={busy}
             onPress={() => onRegister({ schoolName, adminName, email, password })}
           />
-          <Action
-            title="Sign in as app user"
-            secondary
-            disabled={busy}
-            onPress={onAppUserLogin}
-          />
         </Panel>
         <Text style={styles.localNotice}>
           This version stores school data and credentials only on this device. It does not sync or
@@ -322,7 +303,7 @@ const RegistrationScreen = ({ busy, error, onRegister, onAppUserLogin }) => {
   );
 };
 
-const LoginScreen = ({ schoolName, busy, error, onLogin, onBack }) => {
+const LoginScreen = ({ schoolName, busy, error, onLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -351,14 +332,6 @@ const LoginScreen = ({ schoolName, busy, error, onLogin, onBack }) => {
             disabled={busy}
             onPress={() => onLogin(email, password)}
           />
-          {onBack ? (
-            <Action
-              title="Back to school registration"
-              secondary
-              disabled={busy}
-              onPress={onBack}
-            />
-          ) : null}
         </Panel>
         <Text style={styles.localNotice}>
           Accounts work only on this device. A school administrator must share each CR’s temporary
@@ -598,7 +571,7 @@ const AttendanceScreen = ({
       Object.fromEntries(
         schoolData.students.map((student) => [
           student.id,
-          record?.marks?.[student.id] || 'present',
+          record ? record.marks[student.id] : 'present',
         ])
       )
     );
@@ -648,7 +621,9 @@ const AttendanceScreen = ({
             <Field label="Attendance date (YYYY-MM-DD)" value={date} onChangeText={setDate} />
             <Panel title={`${selectedTerm?.name || 'Selected term'} · ${schoolData.students.length} students`}>
               {schoolData.students.map((student) => {
-                const status = marks[student.id] || 'present';
+                const status = marks[student.id];
+                const label =
+                  status === 'present' ? 'Present' : status === 'absent' ? 'Absent' : 'Not marked';
                 return (
                   <View key={student.id} style={styles.attendanceRow}>
                     <View style={styles.rowCopy}>
@@ -659,14 +634,16 @@ const AttendanceScreen = ({
                     </View>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`${student.name}: ${status}. Change status.`}
+                      accessibilityLabel={`${student.name}: ${label}. Change status.`}
                       onPress={() => toggleMark(student.id)}
                       style={[
                         styles.statusButton,
-                        status === 'present' ? styles.presentButton : styles.absentButton,
+                        styles.unmarkedButton,
+                        status === 'present' ? styles.presentButton : null,
+                        status === 'absent' ? styles.absentButton : null,
                       ]}
                     >
-                      <Text style={styles.statusText}>{status === 'present' ? 'Present' : 'Absent'}</Text>
+                      <Text style={styles.statusText}>{label}</Text>
                     </Pressable>
                   </View>
                 );
@@ -695,14 +672,7 @@ const ReportsScreen = ({ schoolData, error, notice, onBack, onSignOut }) => {
       ),
     [schoolData.attendance, termId, subjectId]
   );
-  const summary = schoolData.students.map((student) => {
-    const present = records.filter((record) => record.marks[student.id] === 'present').length;
-    return {
-      ...student,
-      present,
-      percentage: records.length ? Math.round((present / records.length) * 100) : null,
-    };
-  });
+  const summary = summarizeAttendance(schoolData.students, records);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -755,7 +725,7 @@ const ReportsScreen = ({ schoolData, error, notice, onBack, onSignOut }) => {
                   <View style={styles.rowCopy}>
                     <Text style={styles.itemTitle}>{student.name}</Text>
                     <Text style={styles.itemMeta}>
-                      {student.present} / {records.length} present
+                      {student.present} / {student.total} present
                     </Text>
                   </View>
                   <Text style={styles.percentage}>
@@ -868,6 +838,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   statusButton: { borderRadius: 8, marginLeft: 10, paddingHorizontal: 12, paddingVertical: 9 },
+  unmarkedButton: { backgroundColor: '#e2e8f0' },
   presentButton: { backgroundColor: '#dcfce7' },
   absentButton: { backgroundColor: '#fee2e2' },
   statusText: { color: '#1e293b', fontWeight: '700' },
