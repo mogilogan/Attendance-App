@@ -11,6 +11,8 @@ import {
   Toggles,
   styles,
 } from '../components/ui';
+import EditableRow from '../components/EditableRow';
+import StudentsPanel from '../components/StudentsPanel';
 import * as api from '../lib/api';
 import { ROLE_LABELS } from './DashboardScreen';
 
@@ -32,24 +34,14 @@ const NameForm = ({ label, button, busy, onAdd }) => {
 
 const ManageScreen = ({ user, member, school, busy, error, notice, onChange, onBack }) => {
   const { schoolId } = member;
-  const [classId, setClassId] = useState(school.classes[0]?.id);
-  const [studentName, setStudentName] = useState('');
-  const [studentCode, setStudentCode] = useState('');
   const [invite, setInvite] = useState({ name: '', role: 'teacher', classIds: [] });
   const [newCode, setNewCode] = useState('');
-  const selectedClass = classId || school.classes[0]?.id;
-  const students = school.students.filter((student) => student.class_id === selectedClass);
 
-  const addStudent = async () => {
-    const added = await onChange(
-      () => api.addStudent(schoolId, { classId: selectedClass, name: studentName, studentCode }),
-      'Student added.'
-    );
-    if (added) {
-      setStudentName('');
-      setStudentCode('');
-    }
-  };
+  const editing = (table, item, kind) => ({
+    busy,
+    onRename: (name) => onChange(() => api.rename(table, item.id, name), `${kind} renamed.`),
+    onDelete: () => onChange(() => api.remove(table, item.id), `${kind} deleted.`),
+  });
 
   const createInvite = async () => {
     setNewCode('');
@@ -60,9 +52,8 @@ const ManageScreen = ({ user, member, school, busy, error, notice, onChange, onB
   };
 
   return (
-    <Screen>
+    <Screen banner={error || notice ? <Message error={error} notice={notice} /> : null}>
       <Text style={styles.title}>Manage {member.schoolName}</Text>
-      <Message error={error} notice={notice} />
       <Action title="Back to dashboard" secondary onPress={onBack} />
 
       <Panel title="Terms">
@@ -73,26 +64,27 @@ const ManageScreen = ({ user, member, school, busy, error, notice, onChange, onB
           onAdd={(name) => onChange(() => api.addTerm(schoolId, name), 'Term created.')}
         />
         {school.terms.map((term) => (
-          <View key={term.id} style={styles.listRow}>
-            <View style={styles.rowCopy}>
-              <Text style={styles.itemTitle}>{term.name}</Text>
-              <Text style={styles.itemMeta}>
-                {term.closed_at ? 'Closed · read-only' : 'Open for attendance'}
-              </Text>
-            </View>
-            {term.closed_at ? null : (
-              <SmallAction
-                title="Close"
-                disabled={busy}
-                onPress={() =>
-                  onChange(
-                    () => api.closeTerm(term.id),
-                    'Term closed. Its attendance is now read-only.'
-                  )
-                }
-              />
-            )}
-          </View>
+          <EditableRow
+            key={term.id}
+            name={term.name}
+            detail={term.closed_at ? 'Closed · read-only' : 'Open for attendance'}
+            {...editing('terms', term, 'Term')}
+          >
+            <SmallAction
+              title={term.closed_at ? 'Reopen' : 'Close'}
+              label={`${term.closed_at ? 'Reopen' : 'Close'} ${term.name}`}
+              plain={Boolean(term.closed_at)}
+              disabled={busy}
+              onPress={() =>
+                onChange(
+                  () => api.setTermClosed(term.id, !term.closed_at),
+                  term.closed_at
+                    ? 'Term reopened.'
+                    : 'Term closed. Its attendance is now read-only.'
+                )
+              }
+            />
+          </EditableRow>
         ))}
       </Panel>
 
@@ -104,50 +96,27 @@ const ManageScreen = ({ user, member, school, busy, error, notice, onChange, onB
           onAdd={(name) => onChange(() => api.addSubject(schoolId, name), 'Subject added.')}
         />
         {school.subjects.map((subject) => (
-          <Text key={subject.id} style={styles.listText}>
-            {subject.name}
-          </Text>
+          <EditableRow
+            key={subject.id}
+            name={subject.name}
+            {...editing('subjects', subject, 'Subject')}
+          />
         ))}
       </Panel>
 
-      <Panel title="Classes and students">
+      <Panel title="Classes">
         <NameForm
           label="Class or section name"
           button="Add class"
           busy={busy}
           onAdd={(name) => onChange(() => api.addClass(schoolId, name), 'Class added.')}
         />
-        {school.classes.length ? (
-          <>
-            <Choice
-              label="Class"
-              selectedValue={selectedClass}
-              onValueChange={(value) => setClassId(Number(value))}
-              items={school.classes.map((item) => ({ label: item.name, value: item.id }))}
-            />
-            <Field label="Student name" value={studentName} onChangeText={setStudentName} />
-            <Field
-              label="Student ID (optional)"
-              value={studentCode}
-              onChangeText={setStudentCode}
-            />
-            <Action
-              title="Add student"
-              disabled={busy || !studentName.trim()}
-              onPress={addStudent}
-            />
-            <Text style={styles.itemMeta}>{students.length} in this class</Text>
-            {students.map((student) => (
-              <Text key={student.id} style={styles.listText}>
-                {student.name}
-                {student.student_code ? ` · ${student.student_code}` : ''}
-              </Text>
-            ))}
-          </>
-        ) : (
-          <Text style={styles.emptyText}>Add a class before adding students.</Text>
-        )}
+        {school.classes.map((item) => (
+          <EditableRow key={item.id} name={item.name} {...editing('classes', item, 'Class')} />
+        ))}
       </Panel>
+
+      <StudentsPanel schoolId={schoolId} school={school} busy={busy} onChange={onChange} />
 
       <Panel title="Invite someone">
         <Field

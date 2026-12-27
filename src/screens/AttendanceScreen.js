@@ -1,9 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { Action, Choice, Field, Message, Panel, Screen, styles } from '../components/ui';
+import DateField from '../components/DateField';
+import { Action, Choice, Message, Panel, Screen, styles } from '../components/ui';
 import { useSessions } from '../lib/useSessions';
-import { isValidDate, today } from '../utils/dates';
+import { today } from '../utils/dates';
 import { MARK_LABELS } from '../utils/reports';
+
+const MARK_STYLES = {
+  p: styles.presentButton,
+  a: styles.absentButton,
+  l: styles.lateButton,
+  e: styles.excusedButton,
+};
 
 const options = (list) => list.map((item) => ({ label: item.name, value: item.id }));
 
@@ -17,7 +25,9 @@ const AttendanceScreen = ({ user, member, school, queue, busy, error, onSave, on
   const ref = { schoolId: member.schoolId, classId, termId, subjectId };
   const { sessions, loading, stale, error: loadError } = useSessions(user.id, ref, queue);
   const session = sessions.find((item) => item.date === date);
-  const students = school.students.filter((student) => student.class_id === classId);
+  const students = school.students.filter(
+    (student) => student.class_id === classId && student.active !== false
+  );
 
   // Start again from the saved marks when another session, or a newer copy, is shown.
   const source = JSON.stringify([classId, termId, subjectId, date, loading, session?.marks]);
@@ -29,8 +39,8 @@ const AttendanceScreen = ({ user, member, school, queue, busy, error, onSave, on
     );
   }, [source]);
 
-  const toggle = (id) =>
-    setMarks((current) => ({ ...current, [id]: current[id] === 'p' ? 'a' : 'p' }));
+  const setMark = (id, mark) => setMarks((current) => ({ ...current, [id]: mark }));
+  const count = (mark) => students.filter((student) => marks[student.id] === mark).length;
 
   const save = () => {
     const shown = Object.fromEntries(
@@ -77,10 +87,12 @@ const AttendanceScreen = ({ user, member, school, queue, busy, error, onSave, on
             onValueChange={(value) => setTermId(Number(value))}
             items={options(openTerms)}
           />
-          <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} />
-          {!isValidDate(date) ? (
-            <Text style={styles.emptyText}>Enter a real date, such as {today()}.</Text>
-          ) : loading ? (
+          <DateField
+            value={date}
+            onChange={setDate}
+            marked={sessions.map((item) => item.date)}
+          />
+          {loading ? (
             <ActivityIndicator size="large" color="#166534" />
           ) : !students.length ? (
             <Text style={styles.emptyText}>This class has no students yet.</Text>
@@ -92,33 +104,40 @@ const AttendanceScreen = ({ user, member, school, queue, busy, error, onSave, on
                     You are offline. You can still save, and it will upload later.
                   </Text>
                 ) : null}
-                {students.map((student) => {
-                  const mark = marks[student.id];
-                  const label = MARK_LABELS[mark] || 'Not marked';
-                  return (
-                    <View key={student.id} style={styles.attendanceRow}>
-                      <View style={styles.rowCopy}>
-                        <Text style={styles.itemTitle}>{student.name}</Text>
-                        {student.student_code ? (
-                          <Text style={styles.itemMeta}>{student.student_code}</Text>
-                        ) : null}
-                      </View>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`${student.name}: ${label}. Change status.`}
-                        onPress={() => toggle(student.id)}
-                        style={[
-                          styles.statusButton,
-                          styles.unmarkedButton,
-                          mark === 'p' ? styles.presentButton : null,
-                          mark === 'a' ? styles.absentButton : null,
-                        ]}
-                      >
-                        <Text style={styles.statusText}>{label}</Text>
-                      </Pressable>
+                <Text style={styles.itemMeta}>
+                  {Object.entries(MARK_LABELS)
+                    .map(([mark, label]) => `${count(mark)} ${label.toLowerCase()}`)
+                    .join(' · ')}
+                </Text>
+                <View style={styles.gap} />
+                {students.map((student) => (
+                  <View key={student.id} style={styles.markRow}>
+                    <Text style={styles.itemTitle}>
+                      {student.name}
+                      {student.student_code ? (
+                        <Text style={styles.itemMeta}> · {student.student_code}</Text>
+                      ) : null}
+                    </Text>
+                    <View style={styles.marks} accessibilityRole="radiogroup">
+                      {Object.entries(MARK_LABELS).map(([mark, label]) => {
+                        const on = marks[student.id] === mark;
+                        return (
+                          <Pressable
+                            key={mark}
+                            accessibilityRole="radio"
+                            accessibilityLabel={`${student.name}: ${label}`}
+                            accessibilityState={{ checked: on }}
+                            aria-checked={on}
+                            onPress={() => setMark(student.id, mark)}
+                            style={[styles.markButton, on ? MARK_STYLES[mark] : null]}
+                          >
+                            <Text style={on ? styles.statusText : styles.markText}>{label}</Text>
+                          </Pressable>
+                        );
+                      })}
                     </View>
-                  );
-                })}
+                  </View>
+                ))}
               </Panel>
               <Action
                 title={busy ? 'Saving…' : 'Save attendance'}

@@ -16,7 +16,7 @@ export const Field = ({ label, value, onChangeText, ...props }) => (
   </View>
 );
 
-export const Action = ({ title, onPress, disabled = false, secondary = false }) => (
+export const Action = ({ title, onPress, disabled = false, secondary = false, danger = false }) => (
   <Pressable
     accessibilityRole="button"
     disabled={disabled}
@@ -24,6 +24,7 @@ export const Action = ({ title, onPress, disabled = false, secondary = false }) 
     style={[
       styles.action,
       secondary ? styles.secondaryAction : null,
+      danger ? styles.dangerAction : null,
       disabled ? styles.disabledAction : null,
     ]}
   >
@@ -60,8 +61,10 @@ export const Message = ({ error, notice }) => (
   </>
 );
 
-export const Screen = ({ centered, children }) => (
+// The banner stays visible above the scrolling content.
+export const Screen = ({ centered, banner, children }) => (
   <SafeAreaView style={styles.safeArea}>
+    {banner ? <View style={styles.banner}>{banner}</View> : null}
     <ScrollView
       contentContainerStyle={centered ? styles.authContent : styles.content}
       keyboardShouldPersistTaps="handled"
@@ -71,14 +74,15 @@ export const Screen = ({ centered, children }) => (
   </SafeAreaView>
 );
 
-export const SmallAction = ({ title, onPress, disabled }) => (
+export const SmallAction = ({ title, label, onPress, disabled, plain }) => (
   <Pressable
     accessibilityRole="button"
+    accessibilityLabel={label}
     disabled={disabled}
     onPress={onPress}
-    style={styles.smallAction}
+    style={[styles.smallAction, plain ? styles.smallPlain : null]}
   >
-    <Text style={styles.smallActionText}>{title}</Text>
+    <Text style={[styles.smallActionText, plain ? styles.secondaryActionText : null]}>{title}</Text>
   </Pressable>
 );
 
@@ -150,6 +154,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   secondaryAction: { backgroundColor: '#e2e8f0' },
+  dangerAction: { backgroundColor: '#b91c1c' },
   disabledAction: { opacity: 0.55 },
   actionText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   secondaryActionText: { color: '#1e293b' },
@@ -192,19 +197,60 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
+  smallPlain: { backgroundColor: '#e2e8f0' },
   smallActionText: { color: '#991b1b', fontWeight: '700' },
-  attendanceRow: {
-    alignItems: 'center',
-    borderTopColor: '#e2e8f0',
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    paddingVertical: 9,
-  },
-  statusButton: { borderRadius: 8, marginLeft: 10, paddingHorizontal: 12, paddingVertical: 9 },
-  unmarkedButton: { backgroundColor: '#e2e8f0' },
-  presentButton: { backgroundColor: '#dcfce7' },
-  absentButton: { backgroundColor: '#fee2e2' },
+  presentButton: { backgroundColor: '#86efac' },
+  absentButton: { backgroundColor: '#fca5a5' },
   statusText: { color: '#1e293b', fontWeight: '700' },
+  editor: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 8,
+    marginVertical: 8,
+    padding: 12,
+  },
+  pasteBox: { minHeight: 110, paddingVertical: 10, textAlignVertical: 'top' },
+  banner: { paddingHorizontal: 18, paddingTop: 10 },
+  gap: { marginTop: 12 },
+  dateRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  dateStep: {
+    alignItems: 'center',
+    backgroundColor: '#166534',
+    borderRadius: 8,
+    justifyContent: 'center',
+    minHeight: 46,
+    width: 46,
+  },
+  dateValue: {
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    borderWidth: 1,
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: 46,
+  },
+  calendar: { backgroundColor: '#fff', borderRadius: 8, marginTop: 8, padding: 10 },
+  calendarTitle: { flex: 1, textAlign: 'center' },
+  week: { flexDirection: 'row' },
+  day: { alignItems: 'center', borderRadius: 8, flex: 1, minHeight: 42, paddingTop: 4 },
+  weekday: { color: '#64748b', minHeight: 24, textAlign: 'center' },
+  dayChosen: { backgroundColor: '#86efac' },
+  dayDot: { color: '#166534', fontSize: 7, lineHeight: 9 },
+  markRow: { borderTopColor: '#e2e8f0', borderTopWidth: 1, paddingVertical: 10 },
+  marks: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  markButton: {
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 8,
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: 42,
+  },
+  markText: { color: '#475569', fontSize: 13 },
+  lateButton: { backgroundColor: '#fde68a' },
+  excusedButton: { backgroundColor: '#bfdbfe' },
+  lowPercentage: { color: '#b91c1c' },
   code: { color: '#123b2b', fontSize: 22, fontWeight: '700', letterSpacing: 2, marginVertical: 8 },
   toggleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12, marginTop: 6 },
   toggle: {

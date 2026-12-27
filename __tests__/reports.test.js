@@ -1,4 +1,4 @@
-import { isValidDate } from '../src/utils/dates';
+import { addDays, addMonths, monthWeeks } from '../src/utils/dates';
 import { summarizeAttendance } from '../src/utils/reports';
 
 const asha = { id: 1, name: 'Asha' };
@@ -20,9 +20,15 @@ test('has no percentage when nothing was recorded', () => {
   expect(summarizeAttendance([asha], [])[0]).toMatchObject({ total: 0, percentage: null });
 });
 
-test('accepts only real dates', () => {
-  expect(isValidDate('2028-02-29')).toBe(true);
-  for (const value of ['2026-02-29', '2026-13-01', '2026-1-1', '']) {
-    expect(isValidDate(value)).toBe(false);
-  }
+test('moves between days and months', () => {
+  expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+  expect(addDays('2027-01-01', -1)).toBe('2026-12-31');
+  expect(addMonths('2026-12', 1)).toBe('2027-01');
+});
+
+test('lays out a month in weeks starting on Monday', () => {
+  const weeks = monthWeeks('2026-12');
+  expect(weeks[0].slice(0, 2)).toEqual([null, '2026-12-01']);
+  expect(weeks.flat().filter(Boolean)).toHaveLength(31);
+  expect(weeks.every((week) => week.length === 7)).toBe(true);
 });
