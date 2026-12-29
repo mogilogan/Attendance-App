@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Text } from 'react-native';
-import { Action, Message, Screen, styles } from '../components/ui';
+import { AppState, StyleSheet, View } from 'react-native';
+import { colors } from '../components/theme';
+import { Button, Empty, Screen, Spinner, TabBar } from '../components/ui';
 import { deleteAccount, deleteSchool, getMemberships, getSchool, signOut } from '../lib/api';
 import {
   clearCache,
@@ -25,10 +26,17 @@ import ReportsScreen from './ReportsScreen';
 import SchoolSetupScreen from './SchoolSetupScreen';
 
 const RETRY_MS = 30000;
+const NOTICE_MS = 5000;
+const TABS = [
+  { value: 'dashboard', label: 'Home', icon: 'home' },
+  { value: 'attendance', label: 'Attendance', icon: 'checkbox' },
+  { value: 'reports', label: 'Reports', icon: 'bar-chart' },
+];
+const ADMIN_TABS = [...TABS, { value: 'manage', label: 'Manage', icon: 'settings' }];
 
 const Loading = () => (
   <Screen centered>
-    <ActivityIndicator size="large" color="#166534" />
+    <Spinner />
   </Screen>
 );
 
@@ -65,8 +73,9 @@ const SchoolApp = () => {
   if (!isConfigured) {
     return (
       <Screen centered>
-        <Text style={styles.title}>Attendance App</Text>
-        <Message error="This build is not connected to a database. See the README." />
+        <Empty icon="cloud-offline-outline" title="Not connected">
+          This build has no database set up. See the README.
+        </Empty>
       </Screen>
     );
   }
@@ -81,6 +90,10 @@ const SignedIn = ({ user }) => {
   const [loaded, setLoaded] = useState(null);
   const [queue, setQueue] = useState([]);
   const [page, setPage] = useState('dashboard');
+  const [section, setSection] = useState('students');
+  const [revision, setRevision] = useState(0);
+  // Once opened, the attendance tab stays alive so unsaved marks survive a tab change.
+  const [marking, setMarking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -113,9 +126,7 @@ const SignedIn = ({ user }) => {
     const before = await getQueue(user.id);
     // An unchanged queue keeps its identity, so open screens do not reload.
     const after = before.some((item) => !item.error) ? await flushSoon(user.id) : before;
-    setQueue((current) =>
-      JSON.stringify(current) === JSON.stringify(after) ? current : after
-    );
+    setQueue((current) => (JSON.stringify(current) === JSON.stringify(after) ? current : after));
     return after;
   }, [user.id]);
 
@@ -146,7 +157,9 @@ const SignedIn = ({ user }) => {
   useEffect(() => {
     const refresh = () => {
       sync();
-      loadMemberships().then(loadSchool).catch(() => {});
+      loadMemberships()
+        .then(loadSchool)
+        .catch(() => {});
     };
     const timer = setInterval(sync, RETRY_MS);
     const subscription = AppState.addEventListener('change', (state) => {
@@ -163,10 +176,23 @@ const SignedIn = ({ user }) => {
     };
   }, [sync, loadMemberships, loadSchool]);
 
-  const open = (next) => {
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(''), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const clearMessages = () => {
     setError('');
     setNotice('');
+  };
+
+  const open = (next, nextSection) => {
+    clearMessages();
     setPage(next);
+    if (nextSection) setSection(nextSection);
+    if (next === 'attendance') setMarking(true);
+    setRevision((current) => current + 1);
     // Pick up what others changed, such as someone who just joined.
     loadSchool().catch(() => {});
   };
@@ -181,9 +207,11 @@ const SignedIn = ({ user }) => {
   if (!memberships) {
     return error ? (
       <Screen centered>
-        <Message error={error} />
-        <Action title="Try again" disabled={busy} onPress={() => attempt(loadMemberships)} />
-        <Action title="Sign out" secondary onPress={leave} />
+        <Empty icon="cloud-offline-outline" title="Could not load">
+          {error}
+        </Empty>
+        <Button title="Try again" disabled={busy} onPress={() => attempt(loadMemberships)} />
+        <Button title="Sign out" kind="secondary" onPress={leave} />
       </Screen>
     ) : (
       <Loading />
@@ -227,9 +255,11 @@ const SignedIn = ({ user }) => {
   if (loaded?.schoolId !== member.schoolId) {
     return error ? (
       <Screen centered>
-        <Message error={error} />
-        <Action title="Try again" disabled={busy} onPress={() => attempt(loadSchool)} />
-        <Action title="Sign out" secondary onPress={leave} />
+        <Empty icon="cloud-offline-outline" title="Could not load">
+          {error}
+        </Empty>
+        <Button title="Try again" disabled={busy} onPress={() => attempt(loadSchool)} />
+        <Button title="Sign out" kind="secondary" onPress={leave} />
       </Screen>
     ) : (
       <Loading />
@@ -241,90 +271,101 @@ const SignedIn = ({ user }) => {
     member,
     school: loaded.data,
     queue,
+    revision,
     stale: loaded.stale,
     busy,
     error,
     notice,
-    onBack: () => open('dashboard'),
   };
+  const admin = member.role === 'admin';
+  const tab = page === 'manage' && !admin ? 'dashboard' : page;
 
-  if (page === 'manage' && member.role === 'admin') {
-    return (
-      <ManageScreen
-        {...shared}
-        onDeleteSchool={() =>
-          attempt(async () => {
-            await deleteSchool(member.schoolId);
-            await loadMemberships();
-            setSchoolId(null);
-            setPage('dashboard');
-          })
-        }
-        onChange={(operation, success) =>
-          attempt(async () => {
-            await operation();
-            await loadSchool();
-            setNotice(success);
-          })
-        }
-      />
-    );
-  }
-
-  if (page === 'attendance') {
-    return (
-      <AttendanceScreen
-        {...shared}
-        onSave={(item) =>
-          attempt(async () => {
-            await queueSession(user.id, item);
-            const left = (await sync()).find(
-              (other) =>
-                other.classId === item.classId &&
-                other.termId === item.termId &&
-                other.subjectId === item.subjectId &&
-                other.date === item.date
-            );
-            setPage('dashboard');
-            if (!left) setNotice('Attendance saved.');
-            else if (!left.error) {
-              setNotice('Saved on this phone. It will upload when you are online.');
-            }
-          })
-        }
-      />
-    );
-  }
-
-  if (page === 'reports') return <ReportsScreen {...shared} />;
+  const saveAttendance = (item) =>
+    attempt(async () => {
+      await queueSession(user.id, item);
+      const left = (await sync()).find(
+        (other) =>
+          other.classId === item.classId &&
+          other.termId === item.termId &&
+          other.subjectId === item.subjectId &&
+          other.date === item.date
+      );
+      setRevision((current) => current + 1);
+      if (!left) setNotice('Attendance saved.');
+      else if (!left.error) {
+        setNotice('Saved on this phone. It will upload when you are online.');
+      } else open('dashboard');
+    });
 
   return (
-    <DashboardScreen
-      {...shared}
-      memberships={memberships}
-      onSwitchSchool={setSchoolId}
-      onOpen={open}
-      onSync={() =>
-        attempt(async () => {
-          await sync();
-          await loadSchool();
-        })
-      }
-      onKeepMine={(item) =>
-        attempt(async () => {
-          await overwriteWithQueued(user.id, item);
-          await sync();
-        })
-      }
-      onDiscard={(item) =>
-        attempt(async () => {
-          await discardQueued(user.id, item.key);
-          await sync();
-        })
-      }
-      onSignOut={leave}
-    />
+    <View key={member.schoolId} style={styles.shell}>
+      <View style={styles.page}>
+        {marking ? (
+          <View style={tab === 'attendance' ? styles.page : styles.hidden}>
+            <AttendanceScreen {...shared} onSave={saveAttendance} />
+          </View>
+        ) : null}
+        {tab === 'reports' ? <ReportsScreen {...shared} /> : null}
+        {tab === 'manage' ? (
+          <ManageScreen
+            {...shared}
+            section={section}
+            onSection={setSection}
+            onClearMessages={clearMessages}
+            onDeleteSchool={() =>
+              attempt(async () => {
+                await deleteSchool(member.schoolId);
+                await loadMemberships();
+                setSchoolId(null);
+                setPage('dashboard');
+              })
+            }
+            onChange={(operation, success) =>
+              attempt(async () => {
+                await operation();
+                await loadSchool();
+                setNotice(success);
+              })
+            }
+          />
+        ) : null}
+        {tab === 'dashboard' ? (
+          <DashboardScreen
+            {...shared}
+            memberships={memberships}
+            onSwitchSchool={setSchoolId}
+            onOpen={open}
+            onSync={() =>
+              attempt(async () => {
+                await sync();
+                await loadSchool();
+              })
+            }
+            onKeepMine={(item) =>
+              attempt(async () => {
+                await overwriteWithQueued(user.id, item);
+                await sync();
+              })
+            }
+            onDiscard={(item) =>
+              attempt(async () => {
+                await discardQueued(user.id, item.key);
+                await sync();
+              })
+            }
+            onSignOut={leave}
+          />
+        ) : null}
+      </View>
+      <TabBar items={admin ? ADMIN_TABS : TABS} value={tab} onChange={open} />
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  shell: { backgroundColor: colors.surface, flex: 1 },
+  page: { flex: 1 },
+  hidden: { display: 'none' },
+});
 
 export default SchoolApp;

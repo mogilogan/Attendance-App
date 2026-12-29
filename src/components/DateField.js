@@ -1,28 +1,10 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import {
-  addDays,
-  addMonths,
-  describeDate,
-  describeMonth,
-  monthWeeks,
-  today,
-} from '../utils/dates';
-import { styles } from './ui';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { addDays, addMonths, describeDate, describeMonth, monthWeeks, today } from '../utils/dates';
+import { colors, fonts, shadows } from './theme';
+import { Icon, IconButton, Sheet, styles } from './ui';
 
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-
-const Step = ({ label, symbol, disabled, onPress }) => (
-  <Pressable
-    accessibilityRole="button"
-    accessibilityLabel={label}
-    disabled={disabled}
-    onPress={onPress}
-    style={[styles.dateStep, disabled ? styles.disabledAction : null]}
-  >
-    <Text style={styles.actionText}>{symbol}</Text>
-  </Pressable>
-);
 
 // Picks a day up to today. `marked` days get a dot.
 const DateField = ({ value, onChange, marked }) => {
@@ -35,81 +17,122 @@ const DateField = ({ value, onChange, marked }) => {
   };
 
   return (
-    <View style={styles.field}>
-      <Text style={styles.label}>Date</Text>
-      <View style={styles.dateRow}>
-        <Step label="Previous day" symbol="‹" onPress={() => choose(addDays(value, -1))} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${describeDate(value)}. ${open ? 'Close' : 'Open'} calendar.`}
-          onPress={() => setOpen(!open)}
-          style={styles.dateValue}
-        >
-          <Text style={styles.itemTitle}>{describeDate(value)}</Text>
-        </Pressable>
-        <Step
-          label="Next day"
-          symbol="›"
-          disabled={value >= latest}
-          onPress={() => choose(addDays(value, 1))}
-        />
-      </View>
-      {open ? (
-        <View style={styles.calendar}>
-          <View style={styles.dateRow}>
-            <Step
-              label="Previous month"
-              symbol="‹"
-              onPress={() => setMonth(addMonths(month, -1))}
-            />
-            <Text style={[styles.itemTitle, styles.calendarTitle]}>{describeMonth(month)}</Text>
-            <Step
-              label="Next month"
-              symbol="›"
-              disabled={month >= latest.slice(0, 7)}
-              onPress={() => setMonth(addMonths(month, 1))}
-            />
-          </View>
-          <View style={styles.week}>
+    <View style={own.row}>
+      <IconButton
+        icon="chevron-back"
+        label="Previous day"
+        onPress={() => choose(addDays(value, -1))}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${describeDate(value)}. Open calendar.`}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [own.value, pressed ? shadows.sunken : shadows.low]}
+      >
+        <Icon name="calendar-outline" size={18} color={colors.accent} />
+        <Text style={styles.rowTitle}>{value === latest ? 'Today' : describeDate(value)}</Text>
+      </Pressable>
+      <IconButton
+        icon="chevron-forward"
+        label="Next day"
+        disabled={value >= latest}
+        onPress={() => choose(addDays(value, 1))}
+      />
+      <Sheet open={open} title="Choose a day" onClose={() => setOpen(false)}>
+        <View style={own.row}>
+          <IconButton
+            icon="chevron-back"
+            label="Previous month"
+            onPress={() => setMonth(addMonths(month, -1))}
+          />
+          <Text style={[styles.rowTitle, styles.grow, styles.centerText]}>
+            {describeMonth(month)}
+          </Text>
+          <IconButton
+            icon="chevron-forward"
+            label="Next month"
+            disabled={month >= latest.slice(0, 7)}
+            onPress={() => setMonth(addMonths(month, 1))}
+          />
+        </View>
+        <View>
+          <View style={own.week}>
             {WEEKDAYS.map((day) => (
-              <Text key={day} style={[styles.day, styles.weekday]}>
+              <Text key={day} style={own.weekday}>
                 {day}
               </Text>
             ))}
           </View>
           {monthWeeks(month).map((week, index) => (
-            <View key={index} style={styles.week}>
-              {week.map((day, column) =>
-                day ? (
+            <View key={index} style={own.week}>
+              {week.map((day, column) => {
+                if (!day) return <View key={column} style={own.day} />;
+                const saved = marked.includes(day);
+                const chosen = day === value;
+                return (
                   <Pressable
                     key={day}
                     accessibilityRole="button"
-                    accessibilityLabel={`${describeDate(day)}${marked.includes(day) ? ', saved' : ''}`}
+                    accessibilityLabel={`${describeDate(day)}${saved ? ', saved' : ''}`}
                     disabled={day > latest}
                     onPress={() => {
                       choose(day);
                       setOpen(false);
                     }}
                     style={[
-                      styles.day,
-                      day === value ? styles.dayChosen : null,
-                      day > latest ? styles.disabledAction : null,
+                      own.day,
+                      chosen ? shadows.sunken : null,
+                      day > latest ? styles.disabled : null,
                     ]}
                   >
-                    <Text style={styles.bodyText}>{Number(day.slice(8))}</Text>
-                    <Text style={styles.dayDot}>{marked.includes(day) ? '●' : ' '}</Text>
+                    <Text style={[own.dayText, chosen ? styles.tabTextOn : null]}>
+                      {Number(day.slice(8))}
+                    </Text>
+                    <View style={[own.dot, saved ? own.dotOn : null]} />
                   </Pressable>
-                ) : (
-                  <View key={column} style={styles.day} />
-                )
-              )}
+                );
+              })}
             </View>
           ))}
-          <Text style={styles.hint}>A dot means attendance is saved for that day.</Text>
         </View>
-      ) : null}
+        <Text style={styles.hint}>A dot means attendance is saved for that day.</Text>
+      </Sheet>
     </View>
   );
 };
+
+const own = StyleSheet.create({
+  row: { alignItems: 'center', flexDirection: 'row', gap: 12 },
+  value: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    minHeight: 46,
+  },
+  week: { flexDirection: 'row' },
+  weekday: {
+    color: colors.muted,
+    flex: 1,
+    fontFamily: fonts.bold,
+    fontSize: 13,
+    paddingBottom: 6,
+    textAlign: 'center',
+  },
+  day: {
+    alignItems: 'center',
+    borderRadius: 14,
+    flex: 1,
+    gap: 3,
+    justifyContent: 'center',
+    minHeight: 46,
+  },
+  dayText: { color: colors.text, fontFamily: fonts.bold, fontSize: 15 },
+  dot: { borderRadius: 3, height: 5, width: 5 },
+  dotOn: { backgroundColor: colors.accent },
+});
 
 export default DateField;

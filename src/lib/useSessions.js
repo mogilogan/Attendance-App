@@ -4,7 +4,7 @@ import { loadSessions, withQueued } from './offline';
 const NONE = [];
 
 // Sessions of one class, term and subject, including those waiting to upload.
-export const useSessions = (userId, ref, queue) => {
+export const useSessions = (userId, ref, queue, revision) => {
   const { schoolId, classId, termId, subjectId } = ref;
   const name = [schoolId, classId, termId, subjectId].join(':');
   const ready = Boolean(classId && termId && subjectId);
@@ -23,8 +23,8 @@ export const useSessions = (userId, ref, queue) => {
     return () => {
       current = false;
     };
-    // The queue shrinks after an upload, which changes the saved sessions.
-  }, [userId, name, ready, queue]);
+    // Uploads change the saved sessions. `revision` goes up when they may have changed.
+  }, [userId, name, ready, queue, revision]);
 
   const loaded = result.name === name;
   const data = loaded ? result.data : NONE;
