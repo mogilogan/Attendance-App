@@ -2,7 +2,7 @@
   "expo": {
     "name": "Attendence APP",
     "slug": "my-app",
-    "version": "7.0.1",
+    "version": "9.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -36,7 +36,7 @@
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 8,
+      "versionCode": 9,
       "blockedPermissions": ["com.google.android.gms.permission.AD_ID"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
