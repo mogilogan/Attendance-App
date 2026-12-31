@@ -1,3 +1,5 @@
+export const PRIVACY_URL = 'https://mogilogan.github.io/Attendance-App/privacy.html';
+
 // Both values are meant to ship inside the app. Never put a secret key here.
 // Set the variables in .env to use another Supabase project, such as one for testing.
 export const SUPABASE_URL =

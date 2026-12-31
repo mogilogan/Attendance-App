@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Text } from 'react-native';
+import { Linking, Text } from 'react-native';
 import DeleteSheet from '../components/DeleteSheet';
+import { PRIVACY_URL } from '../lib/config';
 import { Button, Card, Menu, Row, Screen, styles } from '../components/ui';
 
 const AccountScreen = ({ user, busy, error, onDelete, onBack, onSignOut }) => {
@@ -12,6 +13,11 @@ const AccountScreen = ({ user, busy, error, onDelete, onBack, onSignOut }) => {
       actions={
         <Menu
           items={[
+            {
+              icon: 'document-text-outline',
+              label: 'Privacy policy',
+              onPress: () => Linking.openURL(PRIVACY_URL),
+            },
             {
               icon: 'trash-outline',
               label: 'Delete my account',

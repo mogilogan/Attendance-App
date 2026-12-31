@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { createResetClient, supabase } from './supabase';
 
 const MESSAGES = {
   23505: 'That name or ID is already used.',
@@ -60,6 +60,26 @@ export const signUp = async (email, password) =>
 
 export const signIn = async (email, password) =>
   authResult(await supabase.auth.signInWithPassword({ email: email.trim(), password }));
+
+export const sendResetCode = async (email) =>
+  authResult(await supabase.auth.resetPasswordForEmail(email.trim()));
+
+// A code works once. If the new password is then refused, `reset` remembers that the
+// code was accepted, so the person can try another password.
+let reset = null;
+export const resetPassword = async (email, code, password) => {
+  const address = email.trim().toLowerCase();
+  if (reset?.address !== address || reset.code !== code.trim()) {
+    const client = createResetClient();
+    authResult(
+      await client.auth.verifyOtp({ email: address, token: code.trim(), type: 'recovery' })
+    );
+    reset = { address, code: code.trim(), client };
+  }
+  authResult(await reset.client.auth.updateUser({ password }));
+  reset = null;
+  await signIn(address, password);
+};
 
 // Local scope works offline, and leaves the person's other devices signed in.
 export const signOut = () => supabase.auth.signOut({ scope: 'local' });

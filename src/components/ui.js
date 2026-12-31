@@ -435,6 +435,13 @@ export const styles = StyleSheet.create({
   centerText: { textAlign: 'center' },
   meta: { color: colors.muted, fontFamily: fonts.regular, fontSize: 13 },
   hint: { color: colors.muted, fontFamily: fonts.regular, fontSize: 13, lineHeight: 19 },
+  link: {
+    color: colors.accent,
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    paddingVertical: 8,
+    textAlign: 'center',
+  },
   iconButton: {
     alignItems: 'center',
     backgroundColor: colors.surface,
