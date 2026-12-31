@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Text } from 'react-native';
-import { Action, Field, Message, Panel, Screen, styles } from '../components/ui';
+import { Text, View } from 'react-native';
+import { Button, Card, Field, Icon, IconButton, Message, Screen, styles } from '../components/ui';
+import { colors, shadows } from '../components/theme';
 import { signIn, signUp } from '../lib/api';
 
 const AuthScreen = () => {
   const [creating, setCreating] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -37,16 +39,23 @@ const AuthScreen = () => {
     }
   };
 
-  const title = creating ? 'Create account' : 'Sign in';
   return (
     <Screen centered>
-      <Text style={styles.title}>Attendance App</Text>
-      <Text style={styles.subtitle}>
-        {creating
-          ? 'Next, you can set up a school or join one with an invite code.'
-          : 'For school admins, teachers and class representatives.'}
-      </Text>
-      <Panel title={creating ? 'New account' : 'Your account'}>
+      <View style={styles.empty}>
+        <View style={[styles.emptyIcon, shadows.raised]}>
+          <Icon name="checkmark-done" size={34} color={colors.accent} />
+        </View>
+        <Text accessibilityRole="header" style={styles.title}>
+          Attendance
+        </Text>
+        <Text style={[styles.body, styles.centerText]}>
+          {creating
+            ? 'Next, set up your school or join one with an invite code.'
+            : 'For school admins, teachers and class representatives.'}
+        </Text>
+      </View>
+      <Card style={{ gap: 16 }}>
+        <Message error={error} notice={notice} />
         <Field
           label="Email"
           value={email}
@@ -55,26 +64,41 @@ const AuthScreen = () => {
           autoComplete="email"
           keyboardType="email-address"
         />
-        <Field
-          label={creating ? 'Password (at least 8 characters)' : 'Password'}
-          value={password}
-          onChangeText={setPassword}
-          autoComplete={creating ? 'new-password' : 'current-password'}
-          secureTextEntry
-        />
-        <Message error={error} notice={notice} />
-        <Action title={busy ? 'Please wait…' : title} disabled={busy} onPress={submit} />
-        <Action
-          title={creating ? 'I already have an account' : 'I am new here'}
-          secondary
+        <View style={[styles.pair, { alignItems: 'flex-end' }]}>
+          <View style={styles.grow}>
+            <Field
+              label={creating ? 'Password (at least 8 characters)' : 'Password'}
+              value={password}
+              onChangeText={setPassword}
+              autoCapitalize="none"
+              autoComplete={creating ? 'new-password' : 'current-password'}
+              secureTextEntry={!shown}
+              onSubmitEditing={submit}
+            />
+          </View>
+          <IconButton
+            icon={shown ? 'eye-off-outline' : 'eye-outline'}
+            label={shown ? 'Hide password' : 'Show password'}
+            size={50}
+            onPress={() => setShown(!shown)}
+          />
+        </View>
+        <Button
+          title={busy ? 'Please wait…' : creating ? 'Create account' : 'Sign in'}
           disabled={busy}
-          onPress={() => {
-            setCreating(!creating);
-            setError('');
-            setNotice('');
-          }}
+          onPress={submit}
         />
-      </Panel>
+      </Card>
+      <Button
+        title={creating ? 'I already have an account' : 'I am new here'}
+        kind="secondary"
+        disabled={busy}
+        onPress={() => {
+          setCreating(!creating);
+          setError('');
+          setNotice('');
+        }}
+      />
     </Screen>
   );
 };
