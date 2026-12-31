@@ -24,5 +24,14 @@ the copy on the phone and the upload queue.
 
 `supabase/migrations/` holds the tables and the access rules that keep each school's data separate.
 To set up a new project, run each file once, in order, in the Supabase SQL editor.
+
+Two settings are needed under Authentication in Supabase:
+
+- **Emails > SMTP settings:** a mail account that sends password reset codes.
+- **Emails > Reset password template:** must contain `{{ .Token }}`, because the app asks for a code
+  and does not use the link.
+
+`docs/` holds the privacy policy and the account deletion page, served by GitHub Pages.
+
 The app connects to the project in `src/lib/config.js`. To use another one, copy `.env.example` to
 `.env` and fill it in.
